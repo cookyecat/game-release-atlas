@@ -34,3 +34,13 @@ npm test && npm run build
 ## 封面与无图模式
 
 游戏封面按 AppID 请求 Steam 商店 CDN 的小图，延迟加载，不转载存图；未加载、缺图或关闭封面时仍保留名称和原有信息。封面展示偏好只存本机，不影响收录与排序。
+
+## 从夯到拉 · 自动分层榜
+
+目录顶部可进入 `/rank/`。构建时用同一份目录快照生成两个独立的评分榜：Steam 展示好评率，样本至少 20 条，同分按评价数；媒体按 PC 媒体参考分，不与 Steam 百分比混算。每档区间明确标出，缺失与小样本不当成低分。每档独立翻组，手机/桌面同屏显示五档，点封面可跳回目录。JavaScript 未加载仍有预渲染榜。
+
+```sh
+npm run test:tier -- http://localhost:8000/
+npm run rank:image -- http://localhost:8000/rank/ steam
+# 也可将 steam 改成 media；PNG 写入 exports/，不纳入仓库。
+```

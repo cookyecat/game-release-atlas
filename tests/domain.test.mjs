@@ -41,3 +41,17 @@ test('art uses only Steam AppID and has a text fallback; artwork can be removed'
  assert.doesNotMatch(row(g,{},false,false,'capsule_231x87.jpg'),/<img/);
  assert.equal(coverSource(240,'../../image.jpg'),null);
 });
+
+test('tier coordinates preserve source, inclusive boundaries and deterministic ranking',async()=>{
+ const {buildTierData,tierOf,band}=await import('../src/tier-domain.mjs');
+ const equal=[game(12,[95,5,'steam']),game(13,[950,50,'steam'])];
+ const list=[...equal,game(14,[10,0,'steam']),game(15),game(16,[0,0,'steam']),game(17,[10,10,'steam'],{m:[['Metacritic',90,'https://www.metacritic.com/game/pc/sample','pc','edition']]})];
+ const out=buildTierData(list,()=>undefined);
+ assert.deepEqual(out.boards.steam[0].map(g=>g.i),[13,12]);
+ assert.equal(out.boards.steam[3][0].i,17);
+ assert.deepEqual(out.boards.media[0].map(g=>g.i),[17]);
+ assert.deepEqual(out.counts.steam,{unrated:2,small:1,ranked:3});
+ assert.equal(tierOf(94.999,'steam'),1);
+ assert.equal(tierOf(90,'media'),0);
+ assert.equal(band('steam',2),'70–<85%');
+});

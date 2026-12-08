@@ -1,4 +1,5 @@
 import {mkdir,rm,readFile,writeFile,copyFile} from 'node:fs/promises';
+import {buildTier} from './tier-build.mjs';
 import {compare} from '../src/domain.mjs';
 import {esc,row,zhGenre} from '../src/render.mjs';
 const read=p=>readFile(p,'utf8').then(JSON.parse);
@@ -34,7 +35,7 @@ const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta 
 <div class="headline"><div><p class="kicker"><span></span> 年度发售档案 <span class="issue">/ 01</span></p><h1><span>2026</span> <span class="title-text">Steam 游戏发售一览</span></h1><p class="deck">看今年出了什么，也记下下一款想玩的。</p></div>
 <div class="meta"><span><b>${fmt(manifest.rowCount)}</b><em>收录游戏</em></span><span><b>${fmt(report.steamRated)}</b><em>Steam 有评</em></span><span><b>${fmt(manifest.mediaCount)}</b><em>媒体有分</em></span></div></div>
 </div></header>
-<main class="wrap"><div class="directory-top"><h2><span aria-hidden="true">01</span> 发售目录</h2><a href="#coverage">截至 ${stamp} <span aria-hidden="true">↘</span></a></div><section class="controls" aria-label="筛选目录">
+<main class="wrap"><div class="directory-top"><h2><span aria-hidden="true">01</span> 发售目录</h2><div class="directory-links"><a class="go-rank" href="./rank/">▥ 从夯到拉</a><a href="#coverage">截至 ${stamp} <span aria-hidden="true">↘</span></a></div></div><section class="controls" aria-label="筛选目录">
 <label class="search"><span class="sr">搜索游戏名或 Steam AppID</span><span aria-hidden="true">⌕</span><input id="search" placeholder="搜索游戏名或 Steam AppID" type="search" maxlength="150" autocomplete="off" disabled></label>
 <div class="tabs" role="group" aria-label="目录视图"><button type="button" data-view="all" aria-pressed="true" disabled>全部发售</button><button type="button" data-view="picks" aria-pressed="false" disabled>社区精选</button></div>
 <div class="filterline"><label>平台 <select id="platform" disabled><option value="steam">Steam · PC</option></select></label><details id="genrebox"><summary>类型</summary><div class="genre-options">${genres}</div></details>
@@ -50,4 +51,5 @@ const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta 
 <aside class="coverage" id="coverage"><h2>来源与覆盖</h2><p>Steam 美区公开游戏列表与 FronkonGames 日期快照按 AppID 对账。此站只覆盖 Steam 的 2026 发行事件，不等于全球首发或所有平台；也不保证覆盖已下架、地区限定、资料不足的作品。</p><p>Steam 原页有百分比就照录；只对单独核验的汇总显示确切口径。无分显示空白，不等于零。媒体分仅显示 Steam 商店或日期快照所载、附原链接的 PC 评分；OpenCritic、主机及社区推荐缺证据则留空。个人标记不上传。封面按需从 Steam 读取， 封面关掉或加载失败时不影响目录。</p><p><a href="./data/coverage.json">查看 12 个月覆盖报告（JSON）</a> · <a href="https://huggingface.co/datasets/FronkonGames/steam-games-dataset">日期快照</a> · <a href="https://store.steampowered.com/search/?category1=998&sort_by=Released_DESC">Steam 目录</a></p></aside>
 <footer>GAME RELEASE ATLAS <span>先有目录，再有榜。</span></footer></main><script type="module" src="./app.mjs"></script></body></html>`;
 await writeFile('dist/index.html',html);
+await buildTier(games,manifest,artManifest);
 console.log('Built real catalog:',games.length,'reviews:',report.steamRated,'media:',manifest.mediaCount,'HTML bytes:',Buffer.byteLength(html));

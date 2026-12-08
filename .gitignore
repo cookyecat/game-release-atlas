@@ -11,3 +11,4 @@ hf-meta.json
 steam-*.json
 probe-*.json
 __pycache__/
+/exports/

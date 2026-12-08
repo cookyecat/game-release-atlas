@@ -81,3 +81,6 @@ footer{display:flex;gap:14px;margin:25px 0;color:var(--muted);font:12px var(--mo
  .marks{grid-column:1/3}.store{text-align:right}.mark,.store a{min-height:44px}.store a{padding-inline:8px}.detail{display:block}.detail td{padding:8px 10px}.coverage{margin-top:12px}
 }
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+.directory-links{display:flex;align-items:center;gap:11px;flex-wrap:wrap;justify-content:flex-end}
+.directory-top a.go-rank{color:#182519;background:#d0eb9b;border:1px solid #d0eb9b;border-radius:5px;padding:5px 9px;font-weight:800;font-size:12px;text-decoration:none}
+.directory-top a.go-rank:hover{background:#ecffcb}
