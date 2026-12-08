@@ -1,0 +1,32 @@
+# 2026 Steam 游戏发售一览 · Game Release Atlas
+
+[直接打开目录](https://cookyecat.github.io/game-release-atlas/)。不是“年度最佳”名单，也不是全平台发售统计。打开先见真实表行；完整目录加载后可查标题、已有别名和 AppID，切换 Steam / 媒体 / 日期排序。玩过与想玩互斥，仅保存在当前浏览器。
+
+## 数据口径
+
+- 首版使用 [FronkonGames Steam Games Dataset 的固定 CSV 快照](https://huggingface.co/datasets/FronkonGames/steam-games-dataset/tree/3466fde01ee75553ad9cfa3f67a84f3969ae7694)（源标 MIT），加 Steam 美区游戏搜索的分段抽查与补录。CSV SHA-256：`7a55eeb8ac47044029c1095c26a21a98d97a44722a747bf5f70e3b6bbcdb89d6`。**没有 Steamworks 名册 key，未做完整官方名册对账**；不把不同来源参考总数作召回率分母。
+- AppID 为首版稳定身份，不因中英文名或排序变化。无评分不影响收录。基于原始发行日及类型证据入库；未来日、可疑 Demo/DLC/Playtest/推广序章、资料不足和未解决日期冲突放在排除/待核统计。对疑似同作不同 AppID 暂不自动按名字合并。没有足够证据时不猜首发、1.0 历史事件、译名或已下架状态。
+- Steam 栏使用已取得的官方商店搜索汇总；若有精确官方评价 API 正负数，按 API 口径优先。商店搜索只给百分比和评价总数，不伪造正负数，Wilson 排序使用显示百分比保守舍入下界；它与精确汇总有不同口径。无资料显示 `—`，只有官方精确接口明确返回 0 才显示「暂无评价」。Metacritic 是商店或带原链接的快照 PC 原分，不当作跨平台分。未接入 OpenCritic、主机商店、社区选录、推广或价格。没有任何素材、评论全文、密钥或用户数据进入构建产物。
+- [月度覆盖报告](./data/coverage.json) 包含样本、统计、缺口和待核队列；[线上报告](https://cookyecat.github.io/game-release-atlas/data/coverage.json)。附的 `data/input/` 只含构建所需的归一化来源证据，不发给浏览器。独立发行事件与作品数在该 Steam-only 投影中是一对一：是当前可证日期，并非历史各阶段穷举。
+
+## 本地运行与复核
+
+```sh
+npm ci
+npm test
+npm run build
+npm run dev
+# 在另一个终端：npx playwright install chromium  （或设 ATLAS_CHROME 为本机 Chrome 路径）
+npm run test:browser -- http://localhost:8000/
+```
+
+客户端无外部 API 或第三方字体。首批 24 行预渲染；其余 2,500 行一片，加载后全目录检索，分页每页 24 行。线上文件均使用相对路径，适配 GitHub Pages 项目子目录。部署由 `.github/workflows/pages.yml` 负责，从 `main` 构建 `dist/`，不需仓库密钥。
+
+重建该快照时，从上方固定修订下载 **games.csv**，然后运行：
+
+```sh
+npm run data:refresh -- --csv /path/to/games.csv --as-of 2026-12-08
+npm test && npm run build
+```
+
+已归档的 Steam 店铺样本会被离线复用。审查新快照时显式传入来源修订、来源日期和截点，抽查一月及十一月的长尾日期与类型。若官方接口限流，停止探测，保留已有验证数据；不自动发布空表或显著缩小的快照。首版不自动接入新的供应源。

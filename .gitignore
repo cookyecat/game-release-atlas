@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.cache/
+.venv/
+.env
+.env.*
+!.env.example
+*.parquet
+current.csv
+hf-meta.json
+steam-*.json
+probe-*.json
+__pycache__/
