@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {compare,matches,migrate,media,readQuery,writeQuery,pct,searchable} from '../src/domain.mjs';
-import {row} from '../src/render.mjs';
+import {coverSource,row} from '../src/render.mjs';
 const game=(i,r,ex={})=>({i,t:'Atlas '+i,d:'2026-01-09',r,...ex});
 test('Wilson ranks meaningful sample above tiny perfect score; no score follows real scores',()=>{
   const xs=[game(1,[10,0,'steam']),game(2,[950,50,'steam']),game(3),game(4,[0,0,'steam'])];
@@ -26,10 +26,18 @@ test('normalized search and independent personal/genre filters; personal state n
 });
 test('newest local operation wins after aliases; game titles never execute as HTML',()=>{
   assert.equal(migrate({old:{state:'wishlist',updatedAt:1},new:{state:'unmarked',updatedAt:2}},{old:'new'}).new.state,'unmarked');
-  assert.doesNotMatch(row(game(13,null,{t:'<img src=x onerror=alert(1)>'})),/<img/);
+  assert.doesNotMatch(row(game(13,null,{t:'<img src=x onerror=alert(1)>'})),/<img src=x/);
 });
 test('missing early-release evidence does not imply first release; purchase metadata irrelevant',()=>{
   const g=game(240,null,{offers:[{commission:9}]});
   const f=readQuery('?first=1',[]);assert.ok(!matches(g,f));
   assert.equal(compare('date')(g,{...g,offers:[]}),0);
+});
+
+test('art uses only Steam AppID and has a text fallback; artwork can be removed',()=>{
+ const g=game(240,null,{t:'Atlas Game'});
+ assert.match(row(g,{},false,true,'capsule_231x87.jpg'),/steamstatic\.com\/store_item_assets\/steam\/apps\/240\/capsule_231x87\.jpg/);
+ assert.match(row(g,{},false,true,'capsule_231x87.jpg'),/loading="lazy"/);
+ assert.doesNotMatch(row(g,{},false,false,'capsule_231x87.jpg'),/<img/);
+ assert.equal(coverSource(240,'../../image.jpg'),null);
 });

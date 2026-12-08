@@ -1,5 +1,5 @@
 import {compare, key, matches, migrate, readQuery, searchable, stateKey, writeQuery} from './domain.mjs';
-import {row} from './render.mjs';
+import {coverSource,row} from './render.mjs';
 const $=id=>document.getElementById(id), nf=new Intl.NumberFormat('zh-CN'), PAGE=24;
 const body=$('rows'), results=$('results'), search=$('search'), filters=$('personal'), sort=$('sort'), dir=$('dir');
 const views=[...document.querySelectorAll('[data-view]')], toggles=[...document.querySelectorAll('[data-sort]')], genres=[...document.querySelectorAll('input[name=genre]')];
@@ -7,6 +7,41 @@ const gate=[search,filters,sort,dir,$('first'),...views,...toggles,...genres];
 for(const el of gate)el.disabled=true;
 let all=[], ordered=[], shown=[], manifest,marks=Object.create(null),f,page=0,lastOrder,storage=true,timer,undo,toastTimer;
 const expanded=new Set();
+const COVER_KEY='game-release-atlas:covers:v1';
+let art=true;
+const coverGroups=new Map(),coverPaths=new Map(),badCovers=new Set();
+for(const node of document.querySelectorAll('.capsule-img')){
+ const id=Number(node.parentElement.dataset.coverId);
+ coverPaths.set(id,node.src.split('/'+id+'/').at(-1));
+}
+function loadCover(target){
+ const id=Number(target.dataset.coverId),bucket=Math.floor(id/100000);
+ if(!coverGroups.has(bucket))coverGroups.set(bucket,json('art/'+bucket+'.json').catch(()=>null));
+ coverGroups.get(bucket).then(map=>{
+  const path=map?.[id]; const url=coverSource(id,path);
+  if(!url||badCovers.has(id))return;
+  coverPaths.set(id,path);
+  if(!target.isConnected||!art||target.querySelector('img'))return;
+  const img=document.createElement('img');img.className='capsule-img';img.alt='';
+  img.width=231;img.height=87;img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';
+  target.append(img);img.src=url;
+ });
+}
+const artObserver=new IntersectionObserver(entries=>{
+ for(const e of entries)if(e.isIntersecting){artObserver.unobserve(e.target);loadCover(e.target);}
+},{rootMargin:'170px'});
+function observeCovers(){
+ artObserver.disconnect();
+ if(art)for(const node of body.querySelectorAll('.capsule:not(:has(img))'))artObserver.observe(node);
+}
+try{art=localStorage.getItem(COVER_KEY)!=='off';}catch{}
+function applyCoverState(){
+  document.documentElement.classList.toggle('no-art',!art);
+  const t=$('covers');
+  t.setAttribute('aria-pressed',String(art));
+  t.querySelector('.cover-label').textContent=art?'封面开':'封面关';
+}
+applyCoverState();
 function warn(){storage=false;$('storage').textContent='本地存储不可用，标记只保留在本次打开期间。';}
 function loadMarks(){
   try{ const v=JSON.parse(localStorage.getItem(stateKey)??'null');marks=migrate(v?.version===1?v.marks:{},manifest.idAliases); }
@@ -40,7 +75,8 @@ function render({focus}={}){
   const pages=Math.ceil(shown.length/PAGE);
   page=Math.min(page,Math.max(0,pages-1));
   const rows=shown.slice(page*PAGE,(page+1)*PAGE);
-  body.innerHTML=rows.length?rows.map(g=>row(g,marks,expanded.has(g.i))).join(''):'<tr class="detail"><td colspan="5">'+(f.picks?'当前筛选没有足够证据的社区精选。可切回全部发售。':'没有符合条件的游戏，可以清除筛选再试。')+'</td></tr>';
+  body.innerHTML=rows.length?rows.map(g=>row(g,marks,expanded.has(g.i),art,badCovers.has(g.i)?undefined:coverPaths.get(g.i))).join(''):'<tr class="detail"><td colspan="5">'+(f.picks?'当前筛选没有足够证据的社区精选。可切回全部发售。':'没有符合条件的游戏，可以清除筛选再试。')+'</td></tr>';
+  observeCovers();
   results.textContent='当前筛出 '+nf.format(shown.length)+' 款'+(f.first?'（仅含已核实最早发行的条目）':'');
   $('pager').hidden=pages<=1;$('prev').disabled=page===0;$('next').disabled=page+1>=pages;
   $('page').textContent='第 '+nf.format(page+1)+' / '+nf.format(pages)+' 页';
@@ -110,4 +146,14 @@ async function start(){
   }
 }
 $('retry').addEventListener('click',start);
+$('covers').addEventListener('click',()=>{
+ art=!art;try{localStorage.setItem(COVER_KEY,art?'on':'off');}catch{}
+ applyCoverState(); if(f)render();
+});
+document.addEventListener('error',e=>{
+ if(e.target instanceof HTMLImageElement&&e.target.classList.contains('capsule-img')){e.target.hidden=true;badCovers.add(Number(e.target.parentElement?.dataset.coverId));}
+},true);
+for(const img of document.querySelectorAll('.capsule-img')){
+ if(img.complete&&img.naturalWidth===0)img.hidden=true;
+}
 if(document.readyState==='complete')setTimeout(start,0);else addEventListener('load',()=>setTimeout(start,0),{once:true});

@@ -5,16 +5,24 @@ const type={early_access:'抢先体验',full_release:'1.0 正式版',platform_la
 const dash='<span class="missing" aria-label="未取得数据">—</span>';
 const num=new Intl.NumberFormat('zh-CN');
 const url=g=>'https://store.steampowered.com/app/'+g.i+'/';
-export function row(g,marks={},open=false){
-  const name=esc(g.z??g.t), original=g.z&&g.z!==g.t?'<span class="original">'+esc(g.t)+'</span>':'',date=esc(g.d.length===10?g.d.slice(5):g.d);
+export function coverSource(id,path) {
+  if(!Number.isSafeInteger(id)||id<=0||typeof path!=='string'||!/^(?:[a-f0-9]{40}\/)?(?:header(?:_alt_assets_\d+)?|capsule_231x87)\.jpg$/.test(path))return null;
+  return 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/'+id+'/'+path;
+}
+export function row(g,marks={},open=false,art=true,artPath){
+  const name=esc(g.z??g.t), original=g.z&&g.z!==g.t?'<span class="original">'+esc(g.t)+'</span>':'';
+  const stamp=g.d.length===10?g.d.slice(5).replace('-', ' / '):g.d;
+  const coverUrl=coverSource(g.i,artPath);
+  const coverImage=coverUrl?'<img class="capsule-img" alt="" src="'+coverUrl+'" width="231" height="87" loading="lazy" decoding="async" referrerpolicy="no-referrer">':'';
+  const cover=art?'<span class="capsule" data-cover-id="'+g.i+'" aria-hidden="true"><span class="capsule-fallback">'+esc([...g.t.trim()].slice(0,2).join('').toUpperCase())+'</span>'+coverImage+'</span>':'';
   const m=media(g),steamN=sample(g),p=pct(g),mark=marks[key(g)]?.state;
   const button=(value,caption)=>'<button class="mark" type="button" aria-pressed="'+(mark===value)+'" data-mark="'+value+'" aria-label="'+name+'：'+caption+'"><span aria-hidden="true">'+(mark===value?'✓ ':'')+'</span>'+caption+'</button>';
   const early=g.e?'<span class="badge">'+esc(type[g.e]??g.e)+'</span>':'';
-  const mediaHtml=m?'<strong>'+Math.round(m[1])+'</strong> <span>'+esc(m[0])+'</span>':dash;
+  const mediaHtml=m?'<strong class="score-number">'+Math.round(m[1])+'<small>/100</small></strong><span class="score-source">'+esc(m[0])+'</span>':dash;
   const mediaRaw=(g.m??[]).map(it=>'<span>'+esc(it[0])+' '+esc(it[1])+' · '+esc(it[3]==='pc'?'PC':it[3]==='multi'?'跨平台':'平台未知')+'</span>').join('');
-  const steamHtml=steamN>0?'<strong>'+p+'%</strong> <span>'+num.format(steamN)+' 条</span>'+(steamN<20?'<small>样本少</small>':''):steamN===0?'<span class="missing">暂无评价</span>':dash;
-  return '<tr class="game" data-id="'+g.i+'" id="game-'+g.i+'"><td class="title-cell"><button class="title-button" data-expand="'+g.i+'" aria-controls="detail-'+g.i+'" aria-expanded="'+open+'">'+name+'</button>'+original+
-    '<div class="sub"><time datetime="'+esc(g.d)+'">'+date+'</time><span>PC / Steam</span>'+early+'</div></td>'+
+  const steamHtml=steamN>0?'<span class="steam-line"><strong class="score-number">'+p+'<small>%</small></strong><span class="sample">'+num.format(steamN)+' 条'+(steamN<20?' · 样本少':'')+'</span></span><span class="meter" aria-hidden="true"><i style="--score:'+p+'%"></i></span>':steamN===0?'<span class="missing">暂无评价</span>':dash;
+  return '<tr class="game" data-id="'+g.i+'" id="game-'+g.i+'"><td class="title-cell"><div class="title-layout">'+cover+'<div class="title-copy"><button class="title-button" data-expand="'+g.i+'" aria-controls="detail-'+g.i+'" aria-expanded="'+open+'">'+name+'</button>'+original+
+    '<div class="sub"><time datetime="'+esc(g.d)+'">'+esc(stamp)+'</time><span class="sub-divider"></span><span>PC · Steam</span>'+early+'</div></div></div></td>'+
     '<td class="rating media"><span class="mobile-label">媒体</span>'+mediaHtml+'<span class="raw">'+mediaRaw+'</span>'+(g.pick?'<span class="badge">社区精选</span>':'')+'</td>'+
     '<td class="rating steam"><span class="mobile-label">Steam</span>'+steamHtml+'</td>'+
     '<td class="marks">'+button('played','玩过')+button('wishlist','想玩')+'</td>'+

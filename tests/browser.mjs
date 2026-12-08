@@ -11,6 +11,13 @@ try {
  await page.waitForSelector('html[data-catalog=ready]');
  const m=await page.evaluate(()=>fetch('./data/manifest.json').then(r=>r.json()));
  assert.ok(m.rowCount>25000);
+ assert.ok(await page.locator('.capsule-img').count()>0);
+ await page.locator('#covers').click();
+ assert.equal(await page.locator('.capsule-img').count(),0);
+ await page.reload();await page.waitForSelector('html[data-catalog=ready]');
+ assert.equal(await page.locator('#covers').getAttribute('aria-pressed'),'false');
+ await page.locator('#covers').click();
+ assert.ok(await page.locator('.capsule-img').count()>0);
  const first=await page.locator('tr.game').first().getAttribute('data-id');
  const chunks=await page.evaluate(async()=>{const m=await fetch('./data/manifest.json').then(r=>r.json());return (await Promise.all(m.chunkPaths.map(p=>fetch('./data/'+p).then(r=>r.json())))).flat();});
  const item=chunks.find(g=>!g.s&&!g.r&&!g.m&&String(g.i)!==first);
