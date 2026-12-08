@@ -2,6 +2,24 @@
 
 [直接打开目录](https://cookyecat.github.io/game-release-atlas/)。不是“年度最佳”名单，也不是全平台发售统计。打开先见真实表行；完整目录加载后可查标题、已有别名和 AppID，切换 Steam / 媒体 / 日期排序。玩过与想玩互斥，仅保存在当前浏览器。
 
+## 目录结构
+
+| 路径 | 放什么 |
+| --- | --- |
+| [`src/`](./src/) | 网页界面与交互。目录页由 `app.mjs`、`render.mjs`、`style.css` 负责；`domain.mjs` 管搜索、排序和个人标记规则。 |
+| [`scripts/`](./scripts/) | `build.mjs` 生成可发布的静态网页，`tier-build.mjs` 生成「从夯到拉」榜，`rank-image.mjs` 导出榜单 PNG。 |
+| [`scripts/data/`](./scripts/data/) | 离线收集和清洗 Steam 数据。`refresh.py` 更新目录与覆盖报告；`covers.py`、`details.py` 分别生成封面引用和详情。 |
+| [`data/`](./data/) | 网页使用的年度快照。`manifest.json` 是目录索引，`rows-*.json` 是分片游戏记录，`coverage.json` 是覆盖与待核报告。 |
+| [`data/input/`](./data/input/) | 构建时复用的 Steam 核对样本，不直接发布到网站。 |
+| [`data/art/`](./data/art/) | 按 AppID 分组的 Steam 封面路径，不存图片本身。 |
+| [`data/details/`](./data/details/) | 按 AppID 分组的简介节选与官方预告片链接，不存视频文件。 |
+| [`tests/`](./tests/) | 规则单测和浏览器测试，分别覆盖目录、分层榜和详情播放。 |
+| [`.github/workflows/`](./.github/workflows/) | GitHub Actions 配置，运行测试、构建并发布到 GitHub Pages。 |
+
+**常改的地方：** 改目录样式看 [`src/style.css`](./src/style.css)；改分档阈值看 [`src/tier-domain.mjs`](./src/tier-domain.mjs)；改详情和播放器看 [`src/game-details.mjs`](./src/game-details.mjs)。更新目录数据走 `scripts/data/`，不要手改生成的分片。
+
+`dist/` 是 `npm run build` 的产物，`exports/` 是 PNG 导出目录，`.cache/` 是本地抓取缓存；这三个目录不提交。
+
 ## 数据口径
 
 - 首版使用 [FronkonGames Steam Games Dataset 的固定 CSV 快照](https://huggingface.co/datasets/FronkonGames/steam-games-dataset/tree/3466fde01ee75553ad9cfa3f67a84f3969ae7694)（源标 MIT），加 Steam 美区游戏搜索的分段抽查与补录。CSV SHA-256：`7a55eeb8ac47044029c1095c26a21a98d97a44722a747bf5f70e3b6bbcdb89d6`。**没有 Steamworks 名册 key，未做完整官方名册对账**；不把不同来源参考总数作召回率分母。
