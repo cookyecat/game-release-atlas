@@ -1,4 +1,6 @@
 import {mkdir,rm,readFile,writeFile,copyFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {DETAILS_BUCKETS,safeTrailer} from '../src/game-details.mjs';
 import {buildTier} from './tier-build.mjs';
 import {compare} from '../src/domain.mjs';
 import {esc,row,zhGenre} from '../src/render.mjs';
@@ -16,7 +18,33 @@ for(const g of games){
 await rm('dist',{recursive:true,force:true});await mkdir('dist/data',{recursive:true});
 for(const f of files)await copyFile('data/'+f,'dist/data/'+f);
 for(const f of ['manifest.json','coverage.json'])await copyFile('data/'+f,'dist/data/'+f);
-for(const f of ['domain.mjs','render.mjs','app.mjs','style.css'])await copyFile('src/'+f,'dist/'+f);
+for(const f of ['domain.mjs','render.mjs','game-details.mjs'])await copyFile('src/'+f,'dist/'+f);
+const assetNames={};
+for(const f of ['app.mjs','style.css']){
+ const bytes=await readFile('src/'+f), dot=f.lastIndexOf('.');
+ const path=f.slice(0,dot)+'-'+createHash('sha256').update(bytes).digest('hex').slice(0,12)+f.slice(dot);
+ assetNames[f]=path;await writeFile('dist/'+path,bytes);
+}
+const detailsMeta=await read('data/details/manifest.json');
+if(detailsMeta.buckets!==DETAILS_BUCKETS||detailsMeta.rowCount!==games.length)throw Error('Details snapshot mismatch');
+const ids=new Set(games.map(g=>g.i));
+let introCount=0,trailerLinks=0;
+await mkdir('dist/data/details');await mkdir('dist/vendor');
+for(let i=0;i<DETAILS_BUCKETS;i++){
+ const name=i+'.json';const shard=await read('data/details/'+name);
+ for(const [id,item] of Object.entries(shard)){
+  if(!ids.has(Number(id))||Number(id)%DETAILS_BUCKETS!==i)throw Error('Orphaned game detail '+id);
+  if(item.b){if(typeof item.b!=='string'||Array.from(item.b).length>135)throw Error('Invalid intro '+id);introCount++;}
+  if(item.u){if(!safeTrailer(Number(id),item.u))throw Error('Unauthorized trailer link '+id);trailerLinks++;}
+ }
+ await copyFile('data/details/'+name,'dist/data/details/'+name);
+}
+if(introCount!==detailsMeta.introCount||trailerLinks!==detailsMeta.trailerLinks)throw Error('Details counts do not match');
+await copyFile('data/details/manifest.json','dist/data/details/manifest.json');
+await copyFile('node_modules/hls.js/dist/hls.light.min.js','dist/vendor/hls.light.min.js');
+await copyFile('node_modules/hls.js/LICENSE','dist/vendor/hls.LICENSE');
+console.log('Game detail coverage:',introCount,'intro excerpts,',trailerLinks,'Steam trailer links');
+
 await writeFile('dist/.nojekyll','');
 const fmt=n=>new Intl.NumberFormat('zh-CN').format(n);
 const genres=manifest.genres.map(x=>'<label><input type="checkbox" name="genre" value="'+esc(x)+'"> '+esc(zhGenre[x]??x)+'</label>').join('');
@@ -30,7 +58,7 @@ const artMaps=new Map();
 for(const n of new Set(defaultRows.map(g=>Math.floor(g.i/100000)))){
  if(artManifest.groups.includes(n))artMaps.set(n,await read('data/art/'+n+'.json'));
 }
-const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10131c"><meta name="description" content="2026 年 Steam 发售目录，搜索游戏、对照评分，并在本机标记玩过与想玩。"><title>2026 Steam 游戏发售一览</title><script>try{if(localStorage.getItem("game-release-atlas:covers:v1")==="off")document.documentElement.classList.add("no-art")}catch{}</script><link rel="stylesheet" href="./style.css"></head><body>
+const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10131c"><meta name="description" content="2026 年 Steam 发售目录，搜索游戏、对照评分，并在本机标记玩过与想玩。"><title>2026 Steam 游戏发售一览</title><script>try{if(localStorage.getItem("game-release-atlas:covers:v1")==="off")document.documentElement.classList.add("no-art")}catch{}</script><link rel="stylesheet" href="./${assetNames['style.css']}"></head><body>
 <header class="mast"><div class="wrap mast-inner"><div class="wordmark"><span class="atlas-mark" aria-hidden="true">◈</span><div class="eyebrow">GAME RELEASE ATLAS</div><a class="edition" href="#coverage">STEAM EDITION <span aria-hidden="true">↗</span></a></div>
 <div class="headline"><div><p class="kicker"><span></span> 年度发售档案 <span class="issue">/ 01</span></p><h1><span>2026</span> <span class="title-text">Steam 游戏发售一览</span></h1><p class="deck">看今年出了什么，也记下下一款想玩的。</p></div>
 <div class="meta"><span><b>${fmt(manifest.rowCount)}</b><em>收录游戏</em></span><span><b>${fmt(report.steamRated)}</b><em>Steam 有评</em></span><span><b>${fmt(manifest.mediaCount)}</b><em>媒体有分</em></span></div></div>
@@ -49,7 +77,7 @@ const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta 
 <nav class="pager" aria-label="目录分页" id="pager" hidden><button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button></nav>
 <div class="toast" id="toast" role="status" hidden><span></span><button id="undo">撤销</button></div>
 <aside class="coverage" id="coverage"><h2>来源与覆盖</h2><p>Steam 美区公开游戏列表与 FronkonGames 日期快照按 AppID 对账。此站只覆盖 Steam 的 2026 发行事件，不等于全球首发或所有平台；也不保证覆盖已下架、地区限定、资料不足的作品。</p><p>Steam 原页有百分比就照录；只对单独核验的汇总显示确切口径。无分显示空白，不等于零。媒体分仅显示 Steam 商店或日期快照所载、附原链接的 PC 评分；OpenCritic、主机及社区推荐缺证据则留空。个人标记不上传。封面按需从 Steam 读取， 封面关掉或加载失败时不影响目录。</p><p><a href="./data/coverage.json">查看 12 个月覆盖报告（JSON）</a> · <a href="https://huggingface.co/datasets/FronkonGames/steam-games-dataset">日期快照</a> · <a href="https://store.steampowered.com/search/?category1=998&sort_by=Released_DESC">Steam 目录</a></p></aside>
-<footer>GAME RELEASE ATLAS <span>先有目录，再有榜。</span></footer></main><script type="module" src="./app.mjs"></script></body></html>`;
+<footer>GAME RELEASE ATLAS <span>先有目录，再有榜。</span></footer></main><script type="module" src="./${assetNames['app.mjs']}"></script></body></html>`;
 await writeFile('dist/index.html',html);
 await buildTier(games,manifest,artManifest);
 console.log('Built real catalog:',games.length,'reviews:',report.steamRated,'media:',manifest.mediaCount,'HTML bytes:',Buffer.byteLength(html));

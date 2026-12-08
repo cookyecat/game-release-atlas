@@ -44,3 +44,13 @@ npm run test:tier -- http://localhost:8000/
 npm run rank:image -- http://localhost:8000/rank/ steam
 # 也可将 steam 改成 media；PNG 写入 exports/，不纳入仓库。
 ```
+
+## 游戏简介与预告片
+
+点击目录中的游戏名展开。简介仅展示 Steam 商店短节选（优先使用已核对的中文简介；缺中文则保留原文）。按 AppID 查找的数据与首页索引分离，未展开不取简介。预告片使用已收录的 Steam HLS 链接，不复制视频文件；点击播放才下载播放器/视频，支持 Safari 原生 HLS 和基于 MSE 的浏览器，无法播放或没收录链接时仍可到 Steam。构建只接受与该游戏 AppID 匹配的 Steam 静态视频地址。
+
+```sh
+python3 scripts/data/details.py /path/to/games.csv   # 复用已核对的 Steam 短节选与链接
+npm run build
+npm run test:details -- http://localhost:8000/
+```

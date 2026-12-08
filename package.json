@@ -10,9 +10,13 @@
     "data:refresh": "python3 scripts/data/refresh.py",
     "test:browser": "node tests/browser.mjs",
     "test:tier": "node tests/tier-browser.mjs",
-    "rank:image": "node scripts/rank-image.mjs"
+    "rank:image": "node scripts/rank-image.mjs",
+    "test:details": "node tests/details-browser.mjs"
   },
   "devDependencies": {
     "playwright": "1.65.2"
+  },
+  "dependencies": {
+    "hls.js": "1.7.4"
   }
 }

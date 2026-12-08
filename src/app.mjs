@@ -1,5 +1,6 @@
 import {compare, key, matches, migrate, readQuery, searchable, stateKey, writeQuery} from './domain.mjs';
 import {coverSource,row} from './render.mjs';
+import {cleanupDetails,mountDetails} from './game-details.mjs';
 const $=id=>document.getElementById(id), nf=new Intl.NumberFormat('zh-CN'), PAGE=24;
 const body=$('rows'), results=$('results'), search=$('search'), filters=$('personal'), sort=$('sort'), dir=$('dir');
 const views=[...document.querySelectorAll('[data-view]')], toggles=[...document.querySelectorAll('[data-sort]')], genres=[...document.querySelectorAll('input[name=genre]')];
@@ -75,8 +76,15 @@ function render({focus}={}){
   const pages=Math.ceil(shown.length/PAGE);
   page=Math.min(page,Math.max(0,pages-1));
   const rows=shown.slice(page*PAGE,(page+1)*PAGE);
+  const keep=new Map([...body.querySelectorAll('[data-game-details]')].map(el=>[el.dataset.gameDetails,el]));
   body.innerHTML=rows.length?rows.map(g=>row(g,marks,expanded.has(g.i),art,badCovers.has(g.i)?undefined:coverPaths.get(g.i))).join(''):'<tr class="detail"><td colspan="5">'+(f.picks?'当前筛选没有足够证据的社区精选。可切回全部发售。':'没有符合条件的游戏，可以清除筛选再试。')+'</td></tr>';
+  for(const root of body.querySelectorAll('[data-game-details]')){
+    const previous=keep.get(root.dataset.gameDetails);
+    if(previous)root.replaceWith(previous);
+  }
   observeCovers();
+  cleanupDetails();
+  for(const root of body.querySelectorAll('[data-game-details]'))mountDetails(root);
   results.textContent='当前筛出 '+nf.format(shown.length)+' 款'+(f.first?'（仅含已核实最早发行的条目）':'');
   $('pager').hidden=pages<=1;$('prev').disabled=page===0;$('next').disabled=page+1>=pages;
   $('page').textContent='第 '+nf.format(page+1)+' / '+nf.format(pages)+' 页';
@@ -138,8 +146,11 @@ async function start(){
     if(all.length!==manifest.rowCount)throw Error('catalog size mismatch');
     for(const g of all)g.search=searchable(g);
     f=readQuery(location.search,manifest.genres); loadMarks();syncControls();
+    const deep=location.hash.match(/^#game-(\d+)$/);
+    if(deep)expanded.add(Number(deep[1]));
     for(const el of gate)el.disabled=false;
     document.documentElement.dataset.catalog='ready';render();
+    if(deep)requestAnimationFrame(()=>document.getElementById('game-'+deep[1])?.scrollIntoView({block:'nearest'}));
   }catch{
     f=undefined;for(const el of gate)el.disabled=true;
     results.textContent='完整目录暂未加载，仍可查阅下方首批记录。';$('retry').hidden=false;

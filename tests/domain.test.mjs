@@ -55,3 +55,13 @@ test('tier coordinates preserve source, inclusive boundaries and deterministic r
  assert.equal(tierOf(90,'media'),0);
  assert.equal(band('steam',2),'70–<85%');
 });
+
+test('video links require a matching AppID, Steam CDN and HLS manifest',async()=>{
+ const {safeTrailer}=await import('../src/game-details.mjs');
+ const s='https://video.akamai.steamstatic.com/store_trailers/3224600/1562473296/b9066a549ac5456e8b418193d6aac9f04f5f2d62/1795799920/hls_264_master.m3u8';
+ assert.equal(safeTrailer(3224600,s),s);
+ assert.equal(safeTrailer(22,s),null);
+ assert.equal(safeTrailer(3224600,s.replace('steamstatic.com','example.com')),null);
+ assert.equal(safeTrailer(3224600,s+'?anything=1'),null);
+ assert.equal(safeTrailer(3224600,'javascript:alert(1)'),null);
+});

@@ -1,0 +1,37 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+const base=new URL(process.argv[2]??'http://127.0.0.1:8766/');
+const browser=await chromium.launch({headless:true,executablePath:process.env.ATLAS_CHROME||undefined});
+try{
+ const context=await browser.newContext({viewport:{width:390,height:844}});
+ const p=await context.newPage();
+ const media=[],requests=[],errors=[];
+ p.on('pageerror',e=>errors.push(e.stack));
+ p.on('request',r=>{requests.push(r.url());if(r.url().includes('/store_trailers/'))media.push(r.url());});
+ base.searchParams.set('q','3224600');
+ assert.equal((await p.goto(base.href)).status(),200);
+ await p.waitForSelector('html[data-catalog=ready]');
+ assert.equal(requests.filter(u=>/data\/details\/\d+\.json|hls\.light/.test(u)).length,0);
+ await p.locator('tr[data-id="3224600"] .title-button').click();
+ const box=p.locator('[data-game-details="3224600"]');
+ await box.locator('.intro-text').first().waitFor();
+ await box.locator('[data-load-state="ready"]').count();
+ await box.waitFor({state:'visible'});
+ const play=box.getByRole('button',{name:'在本页播放'});
+ await play.waitFor();
+ assert.match(await box.locator('.intro-text').first().textContent(),/心理恐怖|psychological/i);
+ assert.equal(media.length,0);
+ assert.equal(requests.filter(u=>u.includes('/vendor/hls')).length,0);
+ await play.click();
+ await p.waitForFunction(()=>document.querySelector('video')?.currentTime>=.2,null,{timeout:30000});
+ assert.equal(await p.locator('video').getAttribute('playsinline'),'');
+ assert.ok(media.some(u=>u.includes('.m3u8')));
+ assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);
+ await p.locator('tr[data-id="3224600"] .title-button').click();
+ await p.locator('video').waitFor({state:'detached'});
+ const empty=await p.goto(new URL('?q=5630660#game-5630660',base).href);
+ assert.equal(empty.status(),200);
+ await p.getByText('到 Steam 查看预告片').waitFor();
+ assert.deepEqual(errors,[]);
+ console.log(JSON.stringify({origin:base.origin,mobile390:true,officialIntro:true,inlinePlayback:true,zeroVideoRequestsUntilClick:true,deepLink:true,noTrailerFallback:true}));
+}finally{await browser.close();}
